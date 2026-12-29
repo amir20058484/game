@@ -512,3 +512,66 @@ footer {
   .ev-grid strong { font-size: 1rem; }
   .next-button { min-height: 52px; }
 }
+
+.leaderboard {
+  margin-top: 1rem;
+  padding: clamp(1.2rem, 3vw, 2rem);
+  border: 1px solid rgba(232,196,118,0.28);
+  border-radius: 1.7rem;
+  background: linear-gradient(135deg, rgba(232,196,118,0.1), rgba(13,31,24,0.9));
+  box-shadow: var(--shadow);
+}
+.leaderboard-head { display: flex; justify-content: space-between; gap: 1.5rem; align-items: end; flex-wrap: wrap; }
+.leaderboard h2 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.6rem); }
+.leaderboard-head p { color: var(--muted); line-height: 1.9; }
+.leaderboard-form { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.leaderboard-form input {
+  min-width: 210px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.85rem 1rem;
+  background: rgba(0,0,0,0.28);
+  color: var(--text);
+  outline: none;
+}
+.leaderboard-form input:focus { border-color: var(--gold); }
+.leaderboard-form button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.85rem 1.2rem;
+  background: var(--gold);
+  color: #1b1305;
+  font-weight: 900;
+}
+.leaderboard-tabs { display: flex; gap: 0.5rem; margin: 1.2rem 0; }
+.leaderboard-tabs button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.55rem 1rem;
+  background: rgba(255,255,255,0.04);
+  color: var(--muted);
+}
+.leaderboard-tabs button.active { background: var(--green); color: white; border-color: transparent; }
+.leaderboard-status { color: var(--muted); margin-bottom: 0.8rem; }
+.leaderboard-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.55rem; }
+.leaderboard-list li {
+  display: grid;
+  grid-template-columns: 3rem 1fr auto auto;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: rgba(0,0,0,0.2);
+}
+.leaderboard-list li.top { border-color: rgba(232,196,118,0.55); background: rgba(232,196,118,0.1); }
+.leaderboard-rank { color: var(--gold); font-size: 1.3rem; font-weight: 900; text-align: center; }
+.leaderboard-player strong, .leaderboard-player small { display: block; }
+.leaderboard-player small { color: var(--muted); margin-top: 0.2rem; }
+.leaderboard-rating { color: var(--gold); font-size: 1.35rem; font-weight: 900; }
+.leaderboard-level { color: var(--muted); }
+@media (max-width: 640px) {
+  .leaderboard-form, .leaderboard-form input, .leaderboard-form button { width: 100%; }
+  .leaderboard-list li { grid-template-columns: 2.4rem 1fr auto; }
+  .leaderboard-level { display: none; }
+}

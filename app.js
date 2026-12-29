@@ -443,3 +443,122 @@ document.addEventListener("keydown", (event) => {
 
 renderScenario();
 if (state.finished) showFinish();
+
+// Online leaderboard (Supabase REST). Falls back to a local demo row until
+// the public Supabase URL and anon key are added in config.js.
+let leaderboardPeriod = "all";
+
+function leaderboardConfig() {
+  return window.POKER_LEADERBOARD_CONFIG || {};
+}
+
+function periodStart(period) {
+  const now = new Date();
+  if (period === "day") now.setHours(0, 0, 0, 0);
+  else if (period === "week") now.setDate(now.getDate() - 7);
+  else return null;
+  return now.toISOString();
+}
+
+async function fetchLeaderboard() {
+  const status = document.querySelector("#leaderboardStatus");
+  const list = document.querySelector("#leaderboardList");
+  const { supabaseUrl, supabaseAnonKey } = leaderboardConfig();
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    status.textContent = "لیدربورد آنلاین به‌زودی فعال می‌شود؛ فعلاً امتیاز شما روی همین دستگاه ذخیره می‌شود.";
+    list.innerHTML = `<li class="top"><span class="leaderboard-rank">۱</span>
+      <span class="leaderboard-player"><strong>شما</strong><small>${rankFor(state.rating)}</small></span>
+      <span class="leaderboard-level">مرحله ${faNumber(Math.min(state.level, TOTAL_LEVELS))}</span>
+      <span class="leaderboard-rating">${faNumber(state.rating)}</span></li>`;
+    return;
+  }
+
+  status.textContent = "در حال بارگذاری رتبه‌ها…";
+  const params = new URLSearchParams({
+    select: "player_name,rating,level,correct,accuracy,created_at",
+    order: "rating.desc,created_at.desc",
+    limit: "50",
+  });
+  const start = periodStart(leaderboardPeriod);
+  if (start) params.set("created_at", `gte.${start}`);
+
+  try {
+    const response = await fetch(`${supabaseUrl}/rest/v1/leaderboard_scores?${params}`, {
+      headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` },
+    });
+    if (!response.ok) throw new Error("leaderboard fetch failed");
+    const rows = await response.json();
+    status.textContent = rows.length ? "بهترین بازیکن‌ها بر اساس امتیاز مهارت" : "هنوز امتیازی ثبت نشده؛ اولین نفر باش.";
+    list.innerHTML = rows.map((row, index) => `<li class="${index < 3 ? "top" : ""}">
+      <span class="leaderboard-rank">${faNumber(index + 1)}</span>
+      <span class="leaderboard-player"><strong></strong><small>دقت ${faNumber(row.accuracy)}٪ • ${faNumber(row.correct)} پاسخ درست</small></span>
+      <span class="leaderboard-level">مرحله ${faNumber(row.level)}</span>
+      <span class="leaderboard-rating">${faNumber(row.rating)}</span></li>`).join("");
+    list.querySelectorAll(".leaderboard-player strong").forEach((element, index) => {
+      element.textContent = rows[index].player_name;
+    });
+  } catch {
+    status.textContent = "اتصال به لیدربورد برقرار نشد؛ کمی بعد دوباره تلاش کن.";
+    list.innerHTML = "";
+  }
+}
+
+async function submitLeaderboardScore() {
+  const input = document.querySelector("#playerName");
+  const status = document.querySelector("#leaderboardStatus");
+  const playerName = input.value.trim();
+  const { supabaseUrl, supabaseAnonKey } = leaderboardConfig();
+
+  if (playerName.length < 2) {
+    status.textContent = "اول اسمت را وارد کن.";
+    input.focus();
+    return;
+  }
+  localStorage.setItem("poker-player-name", playerName);
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    status.textContent = "اسم ذخیره شد؛ به محض فعال‌شدن لیدربورد آنلاین، امتیازت ثبت می‌شود.";
+    fetchLeaderboard();
+    return;
+  }
+
+  const played = state.correct + state.close + state.wrong;
+  const accuracy = played ? Math.round(((state.correct + state.close * 0.5) / played) * 100) : 0;
+  status.textContent = "در حال ثبت امتیاز…";
+  try {
+    const response = await fetch(`${supabaseUrl}/rest/v1/leaderboard_scores`, {
+      method: "POST",
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${supabaseAnonKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        player_name: playerName,
+        rating: state.rating,
+        level: Math.min(state.level, TOTAL_LEVELS),
+        correct: state.correct,
+        accuracy,
+      }),
+    });
+    if (!response.ok) throw new Error("score submit failed");
+    status.textContent = "امتیازت ثبت شد.";
+    fetchLeaderboard();
+  } catch {
+    status.textContent = "ثبت امتیاز انجام نشد؛ دوباره تلاش کن.";
+  }
+}
+
+document.querySelector("#playerName").value = localStorage.getItem("poker-player-name") || "";
+document.querySelector("#submitScore").addEventListener("click", submitLeaderboardScore);
+document.querySelectorAll(".leaderboard-tabs button").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".leaderboard-tabs button").forEach((item) => item.classList.remove("active"));
+    button.classList.add("active");
+    leaderboardPeriod = button.dataset.period;
+    fetchLeaderboard();
+  });
+});
+fetchLeaderboard();

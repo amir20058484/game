@@ -139,6 +139,27 @@
       </section>
     </section>
 
+    <section class="leaderboard" aria-label="جدول رتبه‌بندی">
+      <div class="leaderboard-head">
+        <div>
+          <p class="eyebrow">رقابت آنلاین</p>
+          <h2>جدول رتبه‌بندی بازیکن‌ها</h2>
+          <p>اسمت را ثبت کن تا امتیاز مهارتت در جدول بهترین‌ها دیده شود.</p>
+        </div>
+        <div class="leaderboard-form">
+          <input id="playerName" type="text" maxlength="24" placeholder="اسم بازیکن" autocomplete="nickname">
+          <button id="submitScore" type="button">ثبت امتیاز من</button>
+        </div>
+      </div>
+      <div class="leaderboard-tabs" role="tablist" aria-label="بازه رتبه‌بندی">
+        <button class="active" type="button" data-period="all">کلی</button>
+        <button type="button" data-period="week">این هفته</button>
+        <button type="button" data-period="day">امروز</button>
+      </div>
+      <div id="leaderboardStatus" class="leaderboard-status">در حال بارگذاری رتبه‌ها…</div>
+      <ol id="leaderboardList" class="leaderboard-list"></ol>
+    </section>
+
     <section class="features">
       <article><span>۰۱</span><h2>سناریوهای متنوع</h2><p>ترکیب دست، جایگاه، بافت میز، اندازه شرط و سبک حریف هزاران وضعیت متفاوت می‌سازد.</p></article>
       <article><span>۰۲</span><h2>توضیح، نه فقط جواب</h2><p>بعد از هر انتخاب می‌بینی شانس برد، قیمت پات و دلیل برتری بهترین تصمیم چه بوده است.</p></article>
@@ -163,6 +184,7 @@
     </div>
   </div>
 
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
