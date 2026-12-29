@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poker Decision Trainer | تمرین تصمیم‌گیری پوکر</title>
+  <meta name="description" content="یک بازی آموزشی با هزاران سناریوی پوکر، چهار گزینه در هر مرحله و توضیح دلیل بهترین تصمیم.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Poker Decision Trainer">
+      <span class="brand-chip">♠</span>
+      <span>
+        <strong>Poker Decision Trainer</strong>
+        <small>تمرین تصمیم‌گیری، مرحله‌به‌مرحله</small>
+      </span>
+    </a>
+    <div class="top-actions">
+      <button id="resetProgress" class="ghost-button" type="button">شروع دوباره</button>
+      <a class="github-button" href="https://github.com/amir20058484/game" target="_blank" rel="noreferrer">GitHub</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">۱۰۰۰ مرحله • هزاران سناریو • چهار انتخاب</p>
+        <h1>مثل یک بازیکن حرفه‌ای<br><span>تصمیم بگیر.</span></h1>
+        <p class="hero-copy">
+          در هر مرحله دست، جایگاه، اندازه پات و حرکت حریف را ببین؛ بین فولد، کال، ریز و آل‌این انتخاب کن.
+          بعد از هر تصمیم، دلیل بهترین حرکت و امتیاز انتخابت را دریافت می‌کنی.
+        </p>
+      </div>
+      <div class="hero-stats" aria-label="آمار پیشرفت">
+        <div><strong id="heroLevel">۱</strong><span>مرحله فعلی</span></div>
+        <div><strong id="heroRating">۱۰۰۰</strong><span>امتیاز مهارت</span></div>
+        <div><strong id="heroAccuracy">۰٪</strong><span>دقت تصمیم‌ها</span></div>
+      </div>
+    </section>
+
+    <section class="game-shell" aria-label="بازی تمرین پوکر">
+      <aside class="progress-panel">
+        <div class="panel-heading">
+          <span>مسیر ۱۰۰۰ مرحله‌ای</span>
+          <strong id="progressText">۰ از ۱۰۰۰</strong>
+        </div>
+        <div class="progress-track"><div id="progressBar"></div></div>
+
+        <div class="rank-card">
+          <span class="rank-icon">◆</span>
+          <div>
+            <small>رتبه فعلی</small>
+            <strong id="rankName">تازه‌کار</strong>
+          </div>
+          <b id="rankScore">۱۰۰۰</b>
+        </div>
+
+        <dl class="mini-stats">
+          <div><dt>پاسخ درست</dt><dd id="correctCount">۰</dd></div>
+          <div><dt>پاسخ نزدیک</dt><dd id="closeCount">۰</dd></div>
+          <div><dt>بهترین زنجیره</dt><dd id="bestStreak">۰</dd></div>
+          <div><dt>زنجیره فعلی</dt><dd id="currentStreak">۰</dd></div>
+        </dl>
+
+        <div class="category-box">
+          <h2>عملکرد بر اساس مهارت</h2>
+          <div id="categoryStats"></div>
+        </div>
+
+        <p class="note">این بازی آموزشی است و برای تمرین تصمیم‌گیری ساخته شده، نه بازی با پول واقعی.</p>
+      </aside>
+
+      <section class="table-panel">
+        <div class="scenario-meta">
+          <span id="scenarioCategory" class="pill">پیش‌فلاپ</span>
+          <span id="scenarioDifficulty" class="pill muted">سطح ۱</span>
+          <span id="scenarioId" class="scenario-id">سناریو #۱</span>
+        </div>
+
+        <div class="poker-table">
+          <div class="table-glow"></div>
+          <div class="opponent opponent-top">
+            <span class="avatar">حریف</span>
+            <strong id="opponentAction">ریز داده است</strong>
+            <small id="opponentStyle">سبک: متعادل</small>
+          </div>
+
+          <div class="board-area">
+            <span class="board-label" id="streetLabel">پیش‌فلاپ</span>
+            <div id="boardCards" class="cards board-cards" aria-label="کارت‌های مشترک"></div>
+            <div class="pot-badge">پات: <strong id="potSize">۰</strong> چیپ</div>
+          </div>
+
+          <div class="player-area">
+            <div class="player-info">
+              <span>دست شما</span>
+              <strong id="positionLabel">دیلر</strong>
+              <small id="stackLabel">موجودی: ۱۰۰ بیگ‌بلایند</small>
+            </div>
+            <div id="holeCards" class="cards hole-cards" aria-label="کارت‌های شما"></div>
+          </div>
+        </div>
+
+        <div class="decision-copy">
+          <h2 id="questionTitle">تصمیم شما چیست؟</h2>
+          <p id="scenarioText"></p>
+          <div class="numbers">
+            <span>مبلغ کال: <b id="callAmount">۰</b></span>
+            <span>پات بعد از کال: <b id="potAfterCall">۰</b></span>
+            <span>شانس برد لازم: <b id="requiredEquity">۰٪</b></span>
+          </div>
+        </div>
+
+        <div id="choices" class="choices" role="group" aria-label="گزینه‌های تصمیم"></div>
+
+        <section id="feedback" class="feedback hidden" aria-live="polite">
+          <div class="feedback-head">
+            <div>
+              <span id="feedbackBadge" class="feedback-badge">درست</span>
+              <h3 id="feedbackTitle">بهترین تصمیم را گرفتی</h3>
+            </div>
+            <div class="points-box">
+              <strong id="pointsEarned">+۰</strong>
+              <span>امتیاز مرحله</span>
+            </div>
+          </div>
+          <p id="feedbackReason"></p>
+          <div class="ev-grid">
+            <div><span>شانس تقریبی برد دست</span><strong id="equityValue">۰٪</strong></div>
+            <div><span>شانس لازم برای کال</span><strong id="neededValue">۰٪</strong></div>
+            <div><span>ارزش مورد انتظار کال</span><strong id="evValue">۰</strong></div>
+          </div>
+          <button id="nextButton" class="next-button" type="button">مرحله بعدی ←</button>
+        </section>
+      </section>
+    </section>
+
+    <section class="features">
+      <article><span>۰۱</span><h2>سناریوهای متنوع</h2><p>ترکیب دست، جایگاه، بافت میز، اندازه شرط و سبک حریف هزاران وضعیت متفاوت می‌سازد.</p></article>
+      <article><span>۰۲</span><h2>توضیح، نه فقط جواب</h2><p>بعد از هر انتخاب می‌بینی شانس برد، قیمت پات و دلیل برتری بهترین تصمیم چه بوده است.</p></article>
+      <article><span>۰۳</span><h2>امتیاز واقعی مهارت</h2><p>در پایان ۱۰۰۰ مرحله، امتیاز نهایی و نقاط قوت و ضعف تو در هر مهارت مشخص می‌شود.</p></article>
+    </section>
+  </main>
+
+  <footer>
+    <span>Poker Decision Trainer</span>
+    <span>ساخته‌شده برای تمرین تصمیم‌گیری و تحلیل سناریو</span>
+  </footer>
+
+  <div id="finishModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="finishTitle">
+    <div class="modal-card">
+      <span class="trophy">♛</span>
+      <p class="eyebrow">مسیر ۱۰۰۰ مرحله‌ای کامل شد</p>
+      <h2 id="finishTitle">امتیاز نهایی شما</h2>
+      <strong id="finalRating" class="final-rating">۱۰۰۰</strong>
+      <p id="finalRank"></p>
+      <p id="finalSummary"></p>
+      <button id="playAgain" class="next-button" type="button">شروع مسیر جدید</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
