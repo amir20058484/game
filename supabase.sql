@@ -32,3 +32,6 @@ create policy "Anyone can submit a score"
 
 create index if not exists leaderboard_scores_rating_idx
   on public.leaderboard_scores (rating desc, created_at desc);
+
+grant select, insert on public.leaderboard_scores to anon, authenticated;
+grant usage, select on sequence public.leaderboard_scores_id_seq to anon, authenticated;
