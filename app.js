@@ -47,153 +47,107 @@ function makeDeck(random) {
   return deck;
 }
 
-function handStrength(hole, board, random) {
-  const [a, b] = hole;
-  const high = Math.max(a.value, b.value);
-  const low = Math.min(a.value, b.value);
-  let score = 18 + (high - 2) * 3.1 + (low - 2) * 1.15;
+// Curated poker lesson templates.
+// Amounts are in big blinds. "pot" is the pot BEFORE villain's current bet,
+// "call" is the additional amount hero must put in. Required equity is
+// therefore call / (pot + villain bet + call). In these templates villain's
+// bet equals hero's call amount except preflop blind-defense spots, where
+// "bet" is stated explicitly.
+const card = (rank, suit) => ({ rank, value: ranks.indexOf(rank) + 2, suit: suits[suit] });
+const S = { spade: 0, heart: 1, diamond: 2, club: 3 };
 
-  if (a.value === b.value) score += 24 + a.value * 1.25;
-  if (a.suit.symbol === b.suit.symbol) score += 5;
-  if (Math.abs(a.value - b.value) === 1) score += 4;
-  if (high === 14 && low >= 10) score += 8;
+const lessonTemplates = [
+  // ---- Band 1: position and opening ranges (levels 1-200) ----
+  { band: 1, category: 0, street: "پیش‌فلاپ", hero: [card("A",0),card("K",0)], board: [], position: "زیر تیغ (UTG)", villain: "بازیکن‌های پشت سر", style: "متعادل", pot: 1.5, call: 0, bet: 0, raiseTo: 2.5, stack: 100, equity: 0.67, correct: "raise", close: [], handName: "آس و شاه هم‌خال", lesson: "دست‌های پرمیوم از هر جایگاهی باز می‌شوند؛ لیمپ کردن با AKs پات را چندنفره و تصمیم‌های بعدی را سخت می‌کند.", history: [["بلایندها", "اسمال و بیگ‌بلایند گذاشته شدند و همه تا تو فولد کردند."]] },
+  { band: 1, category: 0, street: "پیش‌فلاپ", hero: [card("K",1),card("J",2)], board: [], position: "زیر تیغ (UTG)", villain: "پنج بازیکن پشت سر", style: "متعادل", pot: 1.5, call: 0, bet: 0, raiseTo: 2.5, stack: 100, equity: 0.42, correct: "fold", close: [], handName: "شاه و سرباز غیرهم‌خال", lesson: "KJo از UTG خارج از محدوده‌ی باز کردن استاندارد است؛ اغلب وقتی کال می‌شوی یا دست قوی‌تری مثل KQ و AJ روبه‌رویت است یا خارج از جایگاه بازی می‌کنی.", history: [["بلایندها", "همه تا تو فولد کردند و اولین نفر تو هستی."]] },
+  { band: 1, category: 0, street: "پیش‌فلاپ", hero: [card("8",0),card("7",0)], board: [], position: "دیلر (BTN)", villain: "اسمال و بیگ‌بلایند", style: "محتاط", pot: 1.5, call: 0, bet: 0, raiseTo: 2.5, stack: 100, equity: 0.48, correct: "raise", close: [], handName: "هشت و هفت هم‌خال", lesson: "روی دیلر محدوده‌ی باز کردن خیلی پهن است و 87s هم‌خال و متصل است؛ بعد از فلاپ هم آخرین نفر تصمیم می‌گیری.", history: [["فولد تا دیلر", "همه فولد کردند و فقط دو بلایند پشت سرت مانده‌اند."]] },
+  { band: 1, category: 0, street: "پیش‌فلاپ", hero: [card("A",2),card("5",2)], board: [], position: "کات‌آف (CO)", villain: "دیلر و بلایندها", style: "متعادل", pot: 1.5, call: 0, bet: 0, raiseTo: 2.5, stack: 100, equity: 0.52, correct: "raise", close: [], handName: "آس و پنج هم‌خال", lesson: "آس‌های هم‌خال کوچک از جایگاه دیر باز می‌شوند؛ هم قرعه‌ی رنگ ناتس دارند، هم استریت چرخ و هم آس را برای حریف مسدود می‌کنند.", history: [["فولد تا کات‌آف", "بازیکن‌های اول فولد کردند."]] },
+  { band: 1, category: 0, street: "پیش‌فلاپ", hero: [card("Q",3),card("9",1)], board: [], position: "وسط میز (MP)", villain: "چهار بازیکن پشت سر", style: "متعادل", pot: 1.5, call: 0, bet: 0, raiseTo: 2.5, stack: 100, equity: 0.4, correct: "fold", close: [], handName: "بی‌بی و نه غیرهم‌خال", lesson: "Q9o از وسط میز دست ضعیف و تحت سلطه‌ای است؛ بی‌بی‌های بهتر و دست‌های قوی‌تر پشت سرت زیادند.", history: [["UTG فولد", "بازیکن اول فولد کرد و نوبت توست."]] },
+  { band: 1, category: 0, street: "پیش‌فلاپ", hero: [card("10",0),card("10",1)], board: [], position: "وسط میز (MP)", villain: "کات‌آف، دیلر و بلایندها", style: "متعادل", pot: 1.5, call: 0, bet: 0, raiseTo: 2.5, stack: 100, equity: 0.63, correct: "raise", close: [], handName: "جفت ده", lesson: "جفت ده از وسط میز دست قوی باز کردن است؛ لیمپ کردن ارزشش را کم می‌کند و به بلایندها کارت ارزان می‌دهد.", history: [["UTG فولد", "بازیکن اول فولد کرد."]] },
 
-  const boardValues = board.map((card) => card.value);
-  const matches = hole.filter((card) => boardValues.includes(card.value)).length;
-  score += matches * 17;
-  if (matches === 2) score += 12;
-  if (board.length && new Set(boardValues).size < boardValues.length) score += 5;
+  // ---- Band 1: pot odds with draws (levels 1-200) ----
+  { band: 1, category: 1, street: "فلاپ", hero: [card("A",0),card("5",0)], board: [card("K",0),card("9",0),card("3",2)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "متعادل", pot: 10, call: 3.3, bet: 3.3, raiseTo: 11, stack: 90, equity: 0.35, outs: 9, correct: "call", close: ["raise"], handName: "قرعه‌ی رنگ ناتس", lesson: "قرعه‌ی رنگ ۹ اوت دارد و تا ریور حدود ۳۵٪ کامل می‌شود. شرط یک‌سوم پات فقط ۲۰٪ شانس لازم دارد، پس کال سودده است؛ ریز به‌عنوان نیمه‌بلوف هم قابل قبول است.", history: [["پیش‌فلاپ", "تو از دیلر ریز دادی و بیگ‌بلایند کال کرد."],["فلاپ", "بیگ‌بلایند یک‌سوم پات شرط بست."]] },
+  { band: 1, category: 1, street: "ترن", hero: [card("Q",1),card("J",1)], board: [card("K",1),card("8",1),card("4",3),card("2",2)], position: "کات‌آف (CO)", villain: "بیگ‌بلایند", style: "تهاجمی", pot: 20, call: 15, bet: 15, raiseTo: 45, stack: 75, equity: 0.196, outs: 9, correct: "fold", close: [], handName: "قرعه‌ی رنگ", lesson: "روی ترن فقط یک کارت مانده؛ ۹ اوت یعنی حدود ۱۹٫۶٪. شرط سه‌چهارم پات ۳۰٪ شانس لازم دارد و بدون شانس ضمنی کافی، کال ضرر می‌دهد.", history: [["پیش‌فلاپ", "تو ریز دادی و بیگ‌بلایند کال کرد."],["فلاپ", "هر دو چک دادید."],["ترن", "بیگ‌بلایند سه‌چهارم پات شرط بست."]] },
+  { band: 1, category: 1, street: "فلاپ", hero: [card("J",3),card("10",2)], board: [card("9",0),card("8",1),card("3",3)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "محتاط", pot: 12, call: 4, bet: 4, raiseTo: 13, stack: 88, equity: 0.315, outs: 8, correct: "call", close: ["raise"], handName: "قرعه‌ی استریت دوطرفه", lesson: "استریت دوطرفه ۸ اوت دارد و تا ریور حدود ۳۱٫۵٪ کامل می‌شود. برای کال این شرط یک‌سوم پات فقط ۲۰٪ لازم است.", history: [["پیش‌فلاپ", "تو از دیلر باز کردی و بیگ‌بلایند کال کرد."],["فلاپ", "حریف یک‌سوم پات شرط بست."]] },
+  { band: 1, category: 1, street: "ترن", hero: [card("10",1),card("9",3)], board: [card("J",0),card("8",2),card("2",1),card("K",3)], position: "وسط میز (MP)", villain: "دیلر", style: "تهاجمی", pot: 24, call: 18, bet: 18, raiseTo: 54, stack: 70, equity: 0.087, outs: 4, correct: "fold", close: [], handName: "قرعه‌ی استریت وسط‌خالی", lesson: "گات‌شات فقط ۴ اوت دارد؛ روی ترن حدود ۸٫۷٪. شرط سه‌چهارم پات ۳۰٪ لازم دارد، پس فولد درست است.", history: [["پیش‌فلاپ", "تو باز کردی و دیلر کال کرد."],["فلاپ", "تو چک دادی و دیلر چک داد."],["ترن", "تو چک دادی و دیلر سه‌چهارم پات شرط بست."]] },
+  { band: 1, category: 1, street: "فلاپ", hero: [card("7",0),card("7",1)], board: [card("A",2),card("K",3),card("4",0)], position: "بیگ‌بلایند (BB)", villain: "دیلر", style: "تهاجمی", pot: 5.5, call: 1.8, bet: 1.8, raiseTo: 7, stack: 95, equity: 0.28, correct: "call", close: [], handName: "جفت هفت زیر دو کارت بالا", lesson: "شرط کوچک یک‌سوم پات قیمت ارزان می‌دهد و محدوده‌ی دیلر پهن است؛ یک بار کال کردن درست است، ولی روی شرط‌های بزرگ بعدی باید آماده‌ی فولد باشی.", history: [["پیش‌فلاپ", "دیلر باز کرد، اسمال فولد کرد و تو کال کردی."],["فلاپ", "تو چک دادی و دیلر یک‌سوم پات شرط بست."]] },
+  { band: 1, category: 1, street: "ریور", hero: [card("A",3),card("Q",2)], board: [card("Q",0),card("9",1),card("5",3),card("2",2),card("K",1)], position: "بیگ‌بلایند (BB)", villain: "دیلر", style: "بلوف‌زن", pot: 30, call: 10, bet: 10, raiseTo: 35, stack: 65, equity: 0.42, correct: "call", close: [], handName: "جفت بی‌بی با کیکر آس", lesson: "شرط یک‌سوم پات روی ریور فقط ۲۰٪ شانس لازم دارد. دست تو فقط بلوف‌ها را نمی‌برد؛ بخشی از شرط‌های ارزشی ضعیف‌تر حریف را هم می‌برد، پس کال درست است.", history: [["پیش‌فلاپ", "دیلر باز کرد و تو از بیگ‌بلایند کال کردی."],["فلاپ و ترن", "حریف دو بار شرط کوچک بست و تو کال کردی."],["ریور", "حریف یک‌سوم پات شرط بست."]] },
 
-  const flushDraw = board.length >= 3 && hole.some(
-    (card) => board.filter((item) => item.suit.symbol === card.suit.symbol).length >= 2,
-  );
-  if (flushDraw) score += 8;
+  // ---- Band 2: facing opens, value, semi-bluff (levels 201-450) ----
+  { band: 2, category: 0, street: "پیش‌فلاپ", hero: [card("A",0),card("Q",1)], board: [], position: "دیلر (BTN)", villain: "کات‌آف", style: "متعادل", pot: 4, call: 2.5, bet: 2.5, raiseTo: 8, stack: 100, equity: 0.58, correct: "raise", close: ["call"], handName: "آس و بی‌بی غیرهم‌خال", lesson: "AQo مقابل باز کردن کات‌آف دست قوی ۳بت ارزشی است؛ هم دست‌های ضعیف‌تر آس‌دار را تحت سلطه دارد و هم ابتکار عمل را می‌گیرد. کال هم قابل قبول است.", history: [["کات‌آف ریز", "کات‌آف تا ۲٫۵ بیگ‌بلایند باز کرد و نوبت توست."]] },
+  { band: 2, category: 0, street: "پیش‌فلاپ", hero: [card("6",0),card("6",2)], board: [], position: "بیگ‌بلایند (BB)", villain: "دیلر", style: "تهاجمی", pot: 4, call: 1.5, bet: 2.5, raiseTo: 10, stack: 100, equity: 0.46, correct: "call", close: [], handName: "جفت شش", lesson: "از بیگ‌بلایند فقط ۱٫۵ بیگ‌بلایند دیگر می‌دهی و قیمت خوبی داری؛ جفت شش را کال کن و برای ست یا نمایش ارزان بازی کن. ۳بت کردن پات را خارج از جایگاه بزرگ می‌کند.", history: [["دیلر ریز", "دیلر تا ۲٫۵ باز کرد، اسمال فولد کرد."]] },
+  { band: 2, category: 0, street: "پیش‌فلاپ", hero: [card("K",2),card("10",1)], board: [], position: "اسمال‌بلایند (SB)", villain: "زیر تیغ (UTG)", style: "محتاط", pot: 4, call: 2, bet: 2.5, raiseTo: 10, stack: 100, equity: 0.32, correct: "fold", close: [], handName: "شاه و ده غیرهم‌خال", lesson: "مقابل باز کردن UTG محتاط، KTo تحت سلطه است و بعد از فلاپ هم خارج از جایگاه و نفر اول هستی؛ کال از اسمال‌بلایند اشتباه رایج است.", history: [["UTG ریز", "بازیکن محتاط اول تا ۲٫۵ باز کرد و بقیه تا تو فولد کردند."]] },
+  { band: 2, category: 2, street: "فلاپ", hero: [card("A",1),card("K",2)], board: [card("K",0),card("8",3),card("3",1)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "زیاد کال می‌کند", pot: 5.5, call: 0, bet: 0, raiseTo: 4, stack: 95, equity: 0.82, correct: "raise", close: [], handName: "جفت شاه با کیکر آس", lesson: "حریف چک داده و زیاد کال می‌کند؛ با تاپ‌پیر تاپ‌کیکر باید شرط ارزشی ببندی تا از شاه‌های ضعیف‌تر و جفت‌های پایین‌تر پول بگیری. چک دادن پول روی میز جا می‌گذارد.", history: [["پیش‌فلاپ", "تو از دیلر باز کردی و بیگ‌بلایند کال کرد."],["فلاپ", "بیگ‌بلایند چک داد."]] },
+  { band: 2, category: 2, street: "ترن", hero: [card("9",0),card("9",3)], board: [card("9",1),card("7",2),card("2",3),card("K",0)], position: "کات‌آف (CO)", villain: "بیگ‌بلایند", style: "زیاد کال می‌کند", pot: 18, call: 9, bet: 9, raiseTo: 30, stack: 80, equity: 0.9, correct: "raise", close: ["call"], handName: "ست نه", lesson: "ست روی میز خشک دست بسیار قوی است و حریف زیاد کال می‌کند؛ ریز ارزشی پات را برای ریور بزرگ می‌کند. کال هم بد نیست ولی پول کمتری می‌گیرد.", history: [["پیش‌فلاپ", "تو باز کردی و بیگ‌بلایند کال کرد."],["فلاپ", "حریف چک داد، تو شرط بستی و او کال کرد."],["ترن", "حریف نصف پات شرط بست."]] },
+  { band: 2, category: 3, street: "فلاپ", hero: [card("J",0),card("10",0)], board: [card("9",0),card("8",2),card("2",0)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "محتاط", pot: 5.5, call: 0, bet: 0, raiseTo: 4.5, stack: 95, equity: 0.54, outs: 15, correct: "raise", close: [], handName: "قرعه‌ی رنگ و استریت دوطرفه", lesson: "این قرعه‌ی ترکیبی ۱۵ اوت دارد و تا ریور حدود ۵۴٪ کامل می‌شود؛ حتی مقابل جفت بالا شانس بردت بالاست. شرط نیمه‌بلوف هم فولد می‌گیرد هم وقتی کال شوی شانس زیادی داری.", history: [["پیش‌فلاپ", "تو از دیلر باز کردی و بیگ‌بلایند کال کرد."],["فلاپ", "بیگ‌بلایند چک داد."]] },
+  { band: 2, category: 3, street: "فلاپ", hero: [card("A",2),card("4",2)], board: [card("K",0),card("7",2),card("2",1)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "محتاط", pot: 5.5, call: 0, bet: 0, raiseTo: 1.8, stack: 95, equity: 0.36, outs: 9, correct: "raise", close: ["call"], handName: "قرعه‌ی رنگ ناتس با آس بالا", lesson: "با قرعه‌ی رنگ ناتس و آس بالا، شرط کوچک هم دست‌های ضعیف را فولد می‌دهد و هم وقتی کال شوی ۹ اوت داری. چک هم قابل قبول است.", history: [["پیش‌فلاپ", "تو باز کردی و بیگ‌بلایند کال کرد."],["فلاپ", "حریف چک داد."]] },
+  { band: 2, category: 1, street: "ترن", hero: [card("8",1),card("7",1)], board: [card("6",1),card("5",0),card("K",2),card("2",1)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "تهاجمی", pot: 16, call: 8, bet: 8, raiseTo: 28, stack: 72, equity: 0.326, outs: 15, correct: "call", close: ["raise"], handName: "قرعه‌ی رنگ و استریت", lesson: "روی ترن ۱۵ اوت یعنی حدود ۳۲٫۶٪ شانس در یک کارت. شرط نصف پات ۲۵٪ لازم دارد، پس کال سودده است؛ ریز نیمه‌بلوف هم گزینه‌ی نزدیکی است.", history: [["پیش‌فلاپ", "تو باز کردی و بیگ‌بلایند کال کرد."],["فلاپ", "حریف چک داد، تو شرط بستی و او کال کرد."],["ترن", "حریف نصف پات شرط بست."]] },
 
-  const allValues = [...new Set([...hole, ...board].map((card) => card.value))].sort((x, y) => x - y);
-  let connected = 1;
-  let bestConnected = 1;
-  for (let i = 1; i < allValues.length; i += 1) {
-    connected = allValues[i] === allValues[i - 1] + 1 ? connected + 1 : 1;
-    bestConnected = Math.max(bestConnected, connected);
-  }
-  if (bestConnected >= 4) score += 9;
-  if (bestConnected >= 5) score += 18;
+  // ---- Band 3: position, control, short stack (levels 451-750) ----
+  { band: 3, category: 4, street: "ترن", hero: [card("A",0),card("J",2)], board: [card("J",1),card("7",3),card("4",0),card("K",2)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "متعادل", pot: 14, call: 0, bet: 0, raiseTo: 7, stack: 82, equity: 0.58, correct: "call", close: ["raise"], handName: "جفت سرباز با کیکر آس", lesson: "کارت شاه ترن محدوده‌ی حریف را قوی‌تر کرده و دست تو حالا دست متوسط رو به قوی است؛ چک پشت سر پات را کنترل می‌کند و نمایش ارزان می‌گیری. شرط کوچک هم قابل قبول است.", history: [["پیش‌فلاپ", "تو باز کردی و بیگ‌بلایند کال کرد."],["فلاپ", "حریف چک داد، تو شرط بستی و او کال کرد."],["ترن", "حریف چک داد."]], checkLabel: "چک" },
+  { band: 3, category: 4, street: "فلاپ", hero: [card("Q",0),card("Q",1)], board: [card("A",2),card("8",3),card("3",0)], position: "وسط میز (MP)", villain: "دیلر", style: "تهاجمی", pot: 7, call: 4.7, bet: 4.7, raiseTo: 14, stack: 90, equity: 0.34, correct: "fold", close: ["call"], handName: "جفت بی‌بی زیر آس", lesson: "روی میز آس‌دار، شرط بزرگ دیلر نماینده‌ی آس‌های زیادی است و دست تو فقط دو اوت تمیز دارد. یک کال مرزی است، ولی فولد مقابل بازیکن تهاجمی که ادامه هم می‌دهد انتخاب امن‌تر و سودده‌تر است.", history: [["پیش‌فلاپ", "تو باز کردی و دیلر کال کرد."],["فلاپ", "تو چک دادی و دیلر دو سوم پات شرط بست."]] },
+  { band: 3, category: 4, street: "پیش‌فلاپ", hero: [card("A",1),card("9",0)], board: [], position: "اسمال‌بلایند (SB)", villain: "بیگ‌بلایند", style: "محتاط", pot: 1.5, call: 0.5, bet: 1, raiseTo: 3.5, stack: 100, equity: 0.57, correct: "raise", close: [], handName: "آس و نه غیرهم‌خال", lesson: "وقتی همه تا اسمال فولد می‌کنند، راهبرد استاندارد ریز یا فولد است؛ کال کردن و لیمپ، بیگ‌بلایند را ارزان وارد می‌کند و تو خارج از جایگاه می‌مانی.", history: [["فولد تا اسمال", "همه فولد کردند و فقط بیگ‌بلایند مانده است."]] },
+  { band: 3, category: 4, street: "پیش‌فلاپ", hero: [card("K",0),card("Q",0)], board: [], position: "بیگ‌بلایند (BB)", villain: "اسمال‌بلایند", style: "تهاجمی", pot: 4.5, call: 2.5, bet: 3.5, raiseTo: 10.5, stack: 100, equity: 0.6, correct: "raise", close: ["call"], handName: "شاه و بی‌بی هم‌خال", lesson: "مقابل ریز اسمال‌بلایند، KQs دست قوی ۳بت است و بعد از فلاپ هم در جایگاه هستی. کال هم قابل قبول است.", history: [["اسمال ریز", "همه فولد کردند و اسمال تا ۳٫۵ باز کرد."]] },
+  { band: 3, category: 2, street: "ریور", hero: [card("A",2),card("A",3)], board: [card("A",0),card("K",1),card("7",2),card("4",3),card("2",0)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "زیاد کال می‌کند", pot: 40, call: 0, bet: 0, raiseTo: 30, stack: 55, equity: 0.94, correct: "raise", close: ["allin"], handName: "ست آس", lesson: "ست آس روی ریور تقریباً ناتس است و حریف زیاد کال می‌کند؛ شرط بزرگ ارزشی درست است. آل‌این هم نزدیک است ولی ممکن است دست‌های متوسط بیشتری را فولد دهد.", history: [["پیش‌فلاپ تا ترن", "تو در هر مرحله شرط بستی و حریف کال کرد."],["ریور", "حریف چک داد."]], checkLabel: "چک" },
+  { band: 3, category: 1, street: "فلاپ", hero: [card("5",0),card("5",1)], board: [card("K",2),card("9",3),card("3",0)], position: "بیگ‌بلایند (BB)", villain: "کات‌آف", style: "تهاجمی", pot: 5.5, call: 3.7, bet: 3.7, raiseTo: 11, stack: 95, equity: 0.18, outs: 2, correct: "fold", close: [], handName: "جفت پنج زیر دو کارت بالا", lesson: "جفت کوچک زیر دو کارت بالا فقط دو اوت برای ست دارد و شرط دو سوم پات ۲۸٫۶٪ شانس لازم دارد؛ ادامه دادن بدون قیمت خوب اشتباه است.", history: [["پیش‌فلاپ", "کات‌آف باز کرد، دیلر و اسمال فولد کردند و تو کال کردی."],["فلاپ", "تو چک دادی و کات‌آف دو سوم پات شرط بست."]] },
 
-  score += (random() - 0.5) * 14;
-  return clamp(score / 100, 0.05, 0.96);
-}
+  // ---- Band 4: river bluff-catching, polarized spots (levels 751-1000) ----
+  { band: 4, category: 5, street: "ریور", hero: [card("K",0),card("Q",2)], board: [card("K",1),card("9",0),card("6",2),card("3",3),card("A",1)], position: "بیگ‌بلایند (BB)", villain: "دیلر", style: "بلوف‌زن", pot: 36, call: 27, bet: 27, raiseTo: 80, stack: 60, equity: 0.34, correct: "call", close: [], handName: "جفت شاه با کیکر بی‌بی", lesson: "شرط سه‌چهارم پات روی ریور ۳۰٪ شانس لازم دارد. کارت آس ریور برای محدوده‌ی بلوف حریف کارت ترسناک خوبی است و بازیکن بلوف‌زن بیشتر از ۳۰٪ مواقع بلوف دارد؛ کال درست است.", history: [["پیش‌فلاپ", "دیلر باز کرد و تو کال کردی."],["فلاپ و ترن", "حریف دو بار شرط بست و تو با تاپ‌پیر کال کردی."],["ریور", "آس آمد و حریف سه‌چهارم پات شرط بست."]] },
+  { band: 4, category: 5, street: "ریور", hero: [card("J",0),card("10",1)], board: [card("J",2),card("8",3),card("4",0),card("2",1),card("K",2)], position: "بیگ‌بلایند (BB)", villain: "دیلر", style: "محتاط", pot: 30, call: 30, bet: 30, raiseTo: 85, stack: 55, equity: 0.18, correct: "fold", close: [], handName: "جفت سرباز", lesson: "شرط به اندازه‌ی پات ۳۳٫۳٪ شانس لازم دارد. بازیکن محتاط روی ریور به‌ندرت بلوف می‌زند و کارت شاه هم دست‌های ارزشی او را بیشتر کرده؛ فولد درست است.", history: [["پیش‌فلاپ", "دیلر باز کرد و تو کال کردی."],["فلاپ و ترن", "حریف محتاط دو بار شرط بست."],["ریور", "شاه آمد و حریف به اندازه‌ی پات شرط بست."]] },
+  { band: 4, category: 5, street: "ریور", hero: [card("A",0),card("5",1)], board: [card("K",2),card("Q",3),card("7",0),card("4",1),card("2",2)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "محتاط", pot: 28, call: 0, bet: 0, raiseTo: 21, stack: 70, equity: 0.12, correct: "raise", close: [], handName: "آس بالا، بدون جفت", lesson: "دستت ارزش نمایش کمی دارد و آس را مسدود می‌کنی؛ یعنی حریف آس‌های کمتری برای کال کردن دارد. شرط بلوف سه‌چهارم پات باید حدود ۴۳٪ مواقع فولد بگیرد و مقابل بازیکن محتاط این اتفاق می‌افتد.", history: [["پیش‌فلاپ", "تو باز کردی و بیگ‌بلایند کال کرد."],["فلاپ و ترن", "حریف چک داد، تو شرط بستی و او کال کرد."],["ریور", "حریف چک داد."]], checkLabel: "چک" },
+  { band: 4, category: 5, street: "ریور", hero: [card("Q",1),card("J",1)], board: [card("Q",0),card("10",2),card("6",3),card("3",1),card("3",0)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "زیاد کال می‌کند", pot: 34, call: 0, bet: 0, raiseTo: 17, stack: 66, equity: 0.68, correct: "raise", close: [], handName: "دو جفت، بی‌بی و سه", lesson: "مقابل بازیکنی که زیاد کال می‌کند بلوف نزن؛ با دست ارزشی شرط نصف پات ببند تا از بی‌بی‌های ضعیف‌تر و جفت‌های پایین‌تر پول بگیری.", history: [["پیش‌فلاپ تا ترن", "تو شرط بستی و حریف هر بار کال کرد."],["ریور", "حریف چک داد."]], checkLabel: "چک" },
+  { band: 4, category: 3, street: "ترن", hero: [card("A",3),card("3",3)], board: [card("K",0),card("8",3),card("5",2),card("2",1)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "محتاط", pot: 18, call: 0, bet: 0, raiseTo: 13.5, stack: 74, equity: 0.3, outs: 12, correct: "raise", close: ["call"], handName: "قرعه‌ی رنگ و استریت وسط‌خالی", lesson: "۱۲ اوت داری و آس را هم مسدود می‌کنی؛ شرط نیمه‌بلوف هم فولد می‌گیرد و هم وقتی کال شوی حدود ۲۶٪ شانس داری. چک هم قابل قبول است.", history: [["پیش‌فلاپ", "تو باز کردی و بیگ‌بلایند کال کرد."],["فلاپ", "حریف چک داد، تو شرط بستی و او کال کرد."],["ترن", "حریف چک داد."]], checkLabel: "چک" },
+  { band: 4, category: 2, street: "ترن", hero: [card("K",1),card("K",2)], board: [card("K",0),card("Q",1),card("J",1),card("4",3)], position: "دیلر (BTN)", villain: "بیگ‌بلایند", style: "تهاجمی", pot: 22, call: 16.5, bet: 16.5, raiseTo: 55, stack: 78, equity: 0.78, correct: "raise", close: ["call"], handName: "ست شاه روی میز پرقرعه", lesson: "ست شاه قوی است ولی میز قرعه‌های استریت و رنگ زیادی دارد؛ ریز هم از قرعه‌ها پول می‌گیرد و هم قیمت دیدن ریور را گران می‌کند. فقط کال کردن کارت ارزان می‌دهد.", history: [["پیش‌فلاپ", "تو باز کردی و بیگ‌بلایند کال کرد."],["فلاپ", "حریف چک داد، تو شرط بستی و او کال کرد."],["ترن", "حریف سه‌چهارم پات شرط بست."]] },
+];
 
-function describeHand(hole, board) {
-  const [a, b] = hole;
-  const boardValues = board.map((card) => card.value);
-  const matches = hole.filter((card) => boardValues.includes(card.value)).length;
-  if (a.value === b.value && matches) return "ست یا بهتر";
-  if (matches === 2) return "دو جفت یا بهتر";
-  if (matches === 1) return "یک جفت";
-  if (a.value === b.value) return "جفت در دست";
-  if (a.suit.symbol === b.suit.symbol && board.filter((card) => card.suit.symbol === a.suit.symbol).length >= 2) {
-    return "قرعه رنگ";
-  }
-  if (Math.max(a.value, b.value) === 14) return "آس بالا";
-  return "دست ساخته‌نشده";
+function bandForLevel(level) {
+  if (level <= 200) return 1;
+  if (level <= 450) return 2;
+  if (level <= 750) return 3;
+  return 4;
 }
 
 function buildScenario(level) {
-  const random = seededRandom(987654321 + level * 7919);
-  const deck = makeDeck(random);
-  const categoryPool = level <= 200
-    ? categories.slice(0, 2)
-    : level <= 450
-      ? categories.slice(0, 4)
-      : level <= 750
-        ? categories.slice(0, 5)
-        : categories;
-  const category = categoryPool[(level - 1) % categoryPool.length];
-  const difficulty = Math.min(10, 1 + Math.floor((level - 1) / 100));
-
-  let street = "پیش‌فلاپ";
-  let boardCount = 0;
-  if (category.id === "river") {
-    street = "ریور";
-    boardCount = 5;
-  } else if (category.id !== "preflop") {
-    const streetPick = random();
-    if (streetPick > 0.72) {
-      street = "ترن";
-      boardCount = 4;
-    } else {
-      street = "فلاپ";
-      boardCount = 3;
-    }
-  }
-
-  const hole = [deck.pop(), deck.pop()];
-  const board = Array.from({ length: boardCount }, () => deck.pop());
-  const position = pick(random, positions);
-  const opponentStyle = pick(random, opponentStyles);
-  const stack = Math.round(35 + random() * 145);
-  const pot = Math.round((8 + random() * (35 + difficulty * 8)) / 5) * 5;
-  const betRatio = pick(random, [0.33, 0.5, 0.66, 0.75, 1, 1.25]);
-  const call = Math.max(5, Math.round((pot * betRatio) / 5) * 5);
-  const raiseTo = Math.min(stack * 2, call + Math.round((pot * (0.75 + random() * 0.8)) / 5) * 5);
-  const allIn = stack * 2;
-  const requiredEquity = call / (pot + call * 2);
-  let equity = handStrength(hole, board, random);
-
-  if (category.id === "value") equity = clamp(equity + 0.18, 0.05, 0.97);
-  if (category.id === "bluff") equity = clamp(equity - 0.16, 0.04, 0.8);
-  if (category.id === "potodds") equity = clamp(requiredEquity + (random() - 0.42) * 0.34, 0.05, 0.95);
-
-  const foldEquity = opponentStyle === "محتاط" ? 0.58 : opponentStyle.includes("تلفن") ? 0.16 : 0.36;
-  const evCall = equity * (pot + call) - (1 - equity) * call;
-  const evRaise = foldEquity * pot + (1 - foldEquity) * (equity * (pot + raiseTo) - (1 - equity) * raiseTo);
-  const evAllIn = foldEquity * 0.72 * pot + (1 - foldEquity * 0.72) * (equity * (pot + allIn) - (1 - equity) * allIn);
-
-  const values = { fold: 0, call: evCall, raise: evRaise, allin: evAllIn };
-  let correct = Object.entries(values).sort((a, b) => b[1] - a[1])[0][0];
-
-  if (category.id === "value" && equity > 0.68) correct = stack <= 55 ? "allin" : "raise";
-  if (category.id === "bluff" && foldEquity > 0.45 && equity < 0.42) correct = "raise";
-  if (equity < requiredEquity - 0.13 && foldEquity < 0.45) correct = "fold";
-
-  const sortedValues = Object.values(values).sort((a, b) => b - a);
-  const closeThreshold = Math.max(6, pot * 0.14);
-  const closeActions = Object.entries(values)
-    .filter(([action, value]) => action !== correct && Math.abs(sortedValues[0] - value) <= closeThreshold)
-    .map(([action]) => action);
-
-  const opponentAction = boardCount === 0
-    ? `قبل از شما تا ${faNumber(call)} ریز داده است`
-    : `روی ${street} ${faNumber(call)} شرط بسته است`;
-
-  const handName = describeHand(hole, board);
-  const positionNote = ["دیلر", "کات‌آف"].includes(position)
-    ? "جایگاه خوبی داری و بعد از حریف تصمیم می‌گیری."
-    : "خارج از جایگاه هستی و تصمیم‌های بعدی سخت‌تر می‌شوند.";
+  const band = bandForLevel(level);
+  const pool = lessonTemplates.filter((item) => item.band === band);
+  const template = pool[(level - 1) % pool.length];
+  const variant = Math.floor((level - 1) / pool.length);
+  const scale = [1, 2, 0.5, 3, 1.5][variant % 5];
+  const pot = Math.round(template.pot * scale * 10) / 10;
+  const bet = Math.round((template.bet ?? template.call) * scale * 10) / 10;
+  const call = Math.round(template.call * scale * 10) / 10;
+  const raiseTo = Math.round(template.raiseTo * scale * 10) / 10;
+  const stack = template.stack;
+  const requiredEquity = call > 0 ? call / (pot + bet + call) : 0;
+  const evCall = template.equity * (pot + bet) - (1 - template.equity) * call;
 
   return {
     level,
-    category,
-    difficulty,
-    street,
-    hole,
-    board,
-    position,
-    opponentStyle,
-    opponentAction,
+    category: categories[template.category],
+    difficulty: Math.min(10, 1 + Math.floor((level - 1) / 100)),
+    street: template.street,
+    hole: template.hero,
+    board: template.board,
+    position: template.position,
+    opponentStyle: template.style,
+    opponentAction: template.history[template.history.length - 1][1],
     stack,
     pot,
+    bet,
     call,
     raiseTo,
-    allIn,
+    allIn: stack,
     requiredEquity,
-    equity,
+    equity: template.equity,
+    outs: template.outs || null,
     evCall,
-    values,
-    correct,
-    closeActions,
-    handName,
-    text: `${handName} داری و در جایگاه ${position} هستی. ${positionNote} حریف ${opponentStyle} است و حالا نوبت توست.`,
+    correct: template.correct,
+    closeActions: template.close || [],
+    handName: template.handName,
+    lesson: template.lesson,
+    history: template.history,
+    checkLabel: template.checkLabel || null,
+    text: `${template.handName} داری و در جایگاه ${template.position} هستی. حریف ${template.style} است. قبل از تصمیم، فلش‌بک دست را ببین.`,
   };
 }
 
@@ -254,10 +208,13 @@ function renderCards() {
 }
 
 function actionLabel(action) {
+  const facingBet = scenario.call > 0;
   return {
     fold: ["فولد", "دست را رها کن و چیپی از دست نده"],
-    call: [`کال ${faNumber(scenario.call)}`, "قیمت حریف را بپرداز و ادامه بده"],
-    raise: [`ریز تا ${faNumber(scenario.raiseTo)}`, "فشار بیاور و اندازه پات را کنترل کن"],
+    call: facingBet
+      ? [`کال ${faNumber(scenario.call)} بیگ‌بلایند`, "قیمت حریف را بپرداز و ادامه بده"]
+      : [scenario.checkLabel || "لیمپ", scenario.checkLabel ? "بدون شرط، نوبت را رد کن" : "فقط بیگ‌بلایند را کامل کن"],
+    raise: [facingBet ? `ریز تا ${faNumber(scenario.raiseTo)}` : `شرط/ریز ${faNumber(scenario.raiseTo)}`, "فشار بیاور و اندازه پات را کنترل کن"],
     allin: [`آل‌این ${faNumber(scenario.allIn)}`, "همه موجودی را وسط بگذار"],
   }[action];
 }
@@ -319,7 +276,7 @@ function renderScenario() {
   document.querySelector("#stackLabel").textContent = `موجودی: ${faNumber(scenario.stack)} بیگ‌بلایند`;
   document.querySelector("#scenarioText").textContent = scenario.text;
   document.querySelector("#callAmount").textContent = faNumber(scenario.call);
-  document.querySelector("#potAfterCall").textContent = faNumber(scenario.pot + scenario.call * 2);
+  document.querySelector("#potAfterCall").textContent = faNumber(scenario.pot + scenario.bet + scenario.call);
   document.querySelector("#requiredEquity").textContent = faPercent(scenario.requiredEquity);
   document.querySelector("#feedback").classList.add("hidden");
 
@@ -331,21 +288,12 @@ function renderScenario() {
 
 function explanationFor(action) {
   const best = actionLabel(scenario.correct)[0];
-  const equityText = faPercent(scenario.equity);
-  const neededText = faPercent(scenario.requiredEquity);
-  const common = `شانس تقریبی برد دست تو ${equityText} است، در حالی که برای کال‌کردن دست‌کم ${neededText} لازم داری.`;
-
-  const reasons = {
-    fold: `${common} قیمت پات برای ادامه مناسب نیست و ریز هم علیه این حریف آن‌قدر سودده نیست که ریسکش را توجیه کند؛ پس فولد از هدررفتن چیپ جلوگیری می‌کند.`,
-    call: `${common} قیمت دریافتی مناسب است، اما دستت آن‌قدر قوی نیست که با ریز بزرگ پات را باد کنی. کال هم شانس برد را حفظ می‌کند و هم تصمیم بعدی را ارزان‌تر نگه می‌دارد.`,
-    raise: scenario.equity > 0.58
-      ? `${common} دستت جلوتر از محدوده احتمالی حریف است؛ ریز هم از دست‌های ضعیف‌تر ارزش می‌گیرد و هم اجازه نمی‌دهد حریف ارزان کارت بعدی را ببیند.`
-      : `${common} با این حریف و این بافت میز، احتمال فولدگرفتن به‌اندازه‌ای هست که ریز به‌عنوان بلوف یا نیمه‌بلوف سودده شود؛ کال منفعلانه این فشار را ایجاد نمی‌کند.`,
-    allin: `${common} موجودی نسبت به پات کم است و دستت به‌اندازه کافی قوی یا دارای شانس برد است؛ آل‌این حداکثر فشار و ارزش را می‌گیرد و تصمیم سخت بعدی را حذف می‌کند.`,
-  };
-
-  if (action === scenario.correct) return reasons[scenario.correct];
-  return `انتخاب تو ${actionLabel(action)[0]} بود، اما بهترین تصمیم ${best} است. ${reasons[scenario.correct]}`;
+  const outsText = scenario.outs ? ` این دست ${faNumber(scenario.outs)} اوت دارد.` : "";
+  const priceText = scenario.call > 0
+    ? ` پات قبل از شرط حریف ${faNumber(scenario.pot)} بیگ‌بلایند بود، حریف ${faNumber(scenario.bet)} شرط بست و کال تو ${faNumber(scenario.call)} است؛ پس شانس لازم ${faPercent(scenario.requiredEquity)} و شانس تقریبی دست تو مقابل محدوده‌ی حریف ${faPercent(scenario.equity)} است.`
+    : ` شانس تقریبی دست تو مقابل محدوده‌ی ادامه‌ی حریف ${faPercent(scenario.equity)} برآورد می‌شود.`;
+  if (action === scenario.correct) return `${scenario.lesson}${outsText}${priceText}`;
+  return `انتخاب تو ${actionLabel(action)[0]} بود، اما بهترین تصمیم ${best} است. ${scenario.lesson}${outsText}${priceText}`;
 }
 
 function answer(action) {
@@ -578,7 +526,6 @@ let replayEvents = [];
 let replayPlayers = [];
 
 function buildReplay() {
-  const random = seededRandom(13579 + scenario.level * 104729);
   const styles = ["محتاط", "تهاجمی", "متعادل", "بلوف‌زن", "زیاد کال می‌کند", "حرفه‌ای"];
   const names = ["سارا", "رضا", "مریم", "علی", "نیلوفر", "کیان"];
   replayPlayers = names.map((name, index) => ({
@@ -587,42 +534,13 @@ function buildReplay() {
     folded: false,
     action: "منتظر",
   }));
-
-  const events = [];
-  const add = (player, action, text, folded = false) => events.push({ player, action, text, folded });
-  const smallBlind = Math.max(5, Math.round(scenario.pot / 12 / 5) * 5);
-  const bigBlind = smallBlind * 2;
-
-  add(2, `اسمال‌بلایند ${faNumber(smallBlind)}`, `دست شروع شد؛ ${replayPlayers[2].name} اسمال‌بلایند ${faNumber(smallBlind)} را گذاشت.`);
-  add(3, `بیگ‌بلایند ${faNumber(bigBlind)}`, `${replayPlayers[3].name} بیگ‌بلایند ${faNumber(bigBlind)} را گذاشت. کارت‌ها پخش شدند.`);
-
-  if (scenario.level <= 100) {
-    add(4, "فولد", `${replayPlayers[4].name} که بازیکنی ${replayPlayers[4].style} است، فولد کرد.`, true);
-    add(5, "کال", `${replayPlayers[5].name} کال کرد تا فلاپ را ببیند.`);
-    add(0, `ریز ${faNumber(scenario.call)}`, `${replayPlayers[0].name}، حریف ${scenario.opponentStyle}، ریز داد. حالا نوبت توست.`);
-  } else {
-    add(4, random() > 0.45 ? "فولد" : "کال", `${replayPlayers[4].name} با سبک ${replayPlayers[4].style} تصمیم گرفت.`, random() > 0.45);
-    add(5, "ریز", `${replayPlayers[5].name} از جایگاه دیرتر ریز داد و فشار را زیاد کرد.`);
-    add(1, "فولد", `${replayPlayers[1].name} دستش را رها کرد.`, true);
-    add(2, "کال", `${replayPlayers[2].name} ریز را کال کرد.`);
-    if (scenario.board.length >= 3) {
-      add(-1, "فلاپ", `فلاپ باز شد: ${scenario.board.slice(0, 3).map((card) => `${card.rank}${card.suit.symbol}`).join(" ")}`);
-      add(2, "چک", `${replayPlayers[2].name} روی فلاپ چک داد.`);
-      add(0, `شرط ${faNumber(scenario.call)}`, `${replayPlayers[0].name} شرط بست و پات به ${faNumber(scenario.pot)} رسید.`);
-    }
-    if (scenario.board.length >= 4) {
-      add(-1, "ترن", `کارت ترن آمد: ${scenario.board[3].rank}${scenario.board[3].suit.symbol}`);
-      add(2, "چک", `${replayPlayers[2].name} دوباره چک داد.`);
-      add(0, `شرط ${faNumber(scenario.call)}`, `${replayPlayers[0].name} روی ترن هم فشار آورد.`);
-    }
-    if (scenario.board.length >= 5) {
-      add(-1, "ریور", `کارت ریور آمد: ${scenario.board[4].rank}${scenario.board[4].suit.symbol}`);
-      add(0, `شرط ${faNumber(scenario.call)}`, `${replayPlayers[0].name} روی ریور شرط نهایی را گذاشت. حالا لحظه تصمیم توست.`);
-    } else if (scenario.board.length === 0) {
-      add(0, `ریز ${faNumber(scenario.call)}`, `${replayPlayers[0].name}، حریف ${scenario.opponentStyle}، دوباره ریز داد. حالا نوبت توست.`);
-    }
-  }
-  return events;
+  // Hero seat is shown separately at the bottom of the table.
+  return scenario.history.map(([action, text], index) => ({
+    player: index === scenario.history.length - 1 ? 0 : (index + 2) % replayPlayers.length,
+    action,
+    text,
+    folded: action.includes("فولد"),
+  }));
 }
 
 function renderSeats(activePlayer = -2) {
