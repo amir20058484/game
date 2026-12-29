@@ -647,3 +647,4 @@ footer {
   .seat-3 { left: 2%; bottom: 7.2rem; }
   .replay-actions, .replay-actions button { width: 100%; }
 }
+.equity-result { margin: 0.8rem 0 0; color: #9be7c3; line-height: 1.9; font-weight: 700; }

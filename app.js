@@ -619,3 +619,98 @@ document.querySelector("#skipReplayButton").addEventListener("click", () => {
   });
   finishReplay();
 });
+
+// Monte Carlo equity versus an explicit villain range, by player style.
+// This is raw showdown equity against that range; a villain who has bet
+// several streets usually holds a narrower range than the starting one,
+// so the lesson text still explains the decision in context.
+const villainRanges = {
+  "محتاط": ["AA","KK","QQ","JJ","TT","99","88","77","AKs","AQs","AJs","ATs","KQs","KJs","QJs","JTs","AKo","AQo","KQo"],
+  "متعادل": ["AA","KK","QQ","JJ","TT","99","88","77","66","55","AKs","AQs","AJs","ATs","A9s","A5s","KQs","KJs","KTs","QJs","QTs","JTs","T9s","98s","87s","AKo","AQo","AJo","KQo","KJo","QJo"],
+  "تهاجمی": ["AA","KK","QQ","JJ","TT","99","88","77","66","55","44","33","22","AKs","AQs","AJs","ATs","A9s","A8s","A7s","A6s","A5s","A4s","A3s","A2s","KQs","KJs","KTs","K9s","QJs","QTs","Q9s","JTs","J9s","T9s","98s","87s","76s","65s","54s","AKo","AQo","AJo","ATo","KQo","KJo","QJo","JTo"],
+  "بلوف‌زن": ["AA","KK","QQ","JJ","TT","99","88","77","66","55","44","33","22","AKs","AQs","AJs","ATs","A9s","A8s","A7s","A6s","A5s","A4s","A3s","A2s","KQs","KJs","KTs","K9s","QJs","QTs","Q9s","JTs","J9s","T9s","98s","87s","76s","65s","54s","AKo","AQo","AJo","ATo","KQo","KJo","QJo","JTo"],
+  "زیاد کال می‌کند": ["JJ","TT","99","88","77","66","55","44","33","22","AJs","ATs","A9s","A8s","A7s","A6s","A5s","A4s","A3s","A2s","KQs","KJs","KTs","K9s","QJs","QTs","Q9s","JTs","J9s","T9s","98s","87s","76s","65s","54s","AJo","ATo","KQo","KJo","KTo","QJo","QTo","JTo"],
+  "حرفه‌ای": ["AA","KK","QQ","JJ","TT","99","88","77","66","55","AKs","AQs","AJs","ATs","A9s","A5s","KQs","KJs","KTs","QJs","QTs","JTs","T9s","98s","87s","AKo","AQo","AJo","KQo","KJo","QJo"],
+};
+
+function expandRange(classes) {
+  const combos = [];
+  const suitNames = ["spade", "heart", "diamond", "club"];
+  const rankName = (ch) => ch === "T" ? "10" : ch;
+  for (const cls of classes) {
+    if (cls.length === 2 && cls[0] === cls[1]) {
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++)
+        combos.push([card(rankName(cls[0]), i), card(rankName(cls[0]), j)]);
+    } else if (cls.endsWith("s")) {
+      for (let i = 0; i < 4; i++) combos.push([card(rankName(cls[0]), i), card(rankName(cls[1]), i)]);
+    } else if (cls.endsWith("o")) {
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++)
+        if (i !== j) combos.push([card(rankName(cls[0]), i), card(rankName(cls[1]), j)]);
+    }
+  }
+  return combos;
+}
+
+function evaluateSeven(cards) {
+  const vals = cards.map((c) => c.value).sort((a, b) => b - a);
+  const suitCounts = {};
+  cards.forEach((c) => { suitCounts[c.suit.name] = (suitCounts[c.suit.name] || 0) + 1; });
+  const flushSuit = Object.keys(suitCounts).find((name) => suitCounts[name] >= 5);
+  const flushVals = flushSuit ? cards.filter((c) => c.suit.name === flushSuit).map((c) => c.value).sort((a, b) => b - a) : [];
+  const straightHigh = (vs) => {
+    const uniq = [...new Set(vs)].sort((a, b) => b - a);
+    if (uniq.includes(14)) uniq.push(1);
+    for (let i = 0; i + 4 < uniq.length; i++) if (uniq[i] - uniq[i + 4] === 4) return uniq[i];
+    return 0;
+  };
+  const pack = (cat, rest) => [cat, ...rest];
+  const sf = flushVals.length ? straightHigh(flushVals) : 0;
+  if (sf) return pack(8, [sf]);
+  const counts = {};
+  vals.forEach((v) => { counts[v] = (counts[v] || 0) + 1; });
+  const groups = Object.entries(counts).map(([v, c]) => [Number(v), c]).sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  if (groups[0][1] === 4) return pack(7, [groups[0][0], Math.max(...vals.filter((v) => v !== groups[0][0]))]);
+  if (groups[0][1] === 3 && groups[1][1] >= 2) return pack(6, [groups[0][0], groups[1][0]]);
+  if (flushVals.length) return pack(5, flushVals.slice(0, 5));
+  const st = straightHigh(vals);
+  if (st) return pack(4, [st]);
+  if (groups[0][1] === 3) return pack(3, [groups[0][0], ...vals.filter((v) => v !== groups[0][0]).slice(0, 2)]);
+  const pairs = groups.filter((g) => g[1] === 2).map((g) => g[0]).sort((a, b) => b - a);
+  if (pairs.length >= 2) return pack(2, [pairs[0], pairs[1], Math.max(...vals.filter((v) => v !== pairs[0] && v !== pairs[1]))]);
+  if (pairs.length === 1) return pack(1, [pairs[0], ...vals.filter((v) => v !== pairs[0]).slice(0, 3)]);
+  return pack(0, vals.slice(0, 5));
+}
+
+function compareScores(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0);
+  }
+  return 0;
+}
+
+function monteCarloEquity(trials = 4000) {
+  const known = new Set([...scenario.hole, ...scenario.board].map((c) => c.rank + c.suit.name));
+  const villain = expandRange(villainRanges[scenario.opponentStyle] || villainRanges["متعادل"])
+    .filter((combo) => combo.every((c) => !known.has(c.rank + c.suit.name)));
+  const deck = [];
+  for (const rank of ranks) for (let s = 0; s < 4; s++) {
+    const c = card(rank, s);
+    if (!known.has(c.rank + c.suit.name)) deck.push(c);
+  }
+  let score = 0;
+  for (let t = 0; t < trials; t++) {
+    const v = villain[Math.floor(Math.random() * villain.length)];
+    const rest = deck.filter((c) => !v.some((x) => x.rank === c.rank && x.suit.name === c.suit.name));
+    const board = [...scenario.board];
+    while (board.length < 5) board.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0]);
+    const cmp = compareScores(evaluateSeven([...scenario.hole, ...board]), evaluateSeven([...v, ...board]));
+    score += cmp > 0 ? 1 : cmp === 0 ? 0.5 : 0;
+  }
+  return score / trials;
+}
+
+document.querySelector("#equityButton").addEventListener("click", () => {
+  const result = monteCarloEquity();
+  document.querySelector("#equityResult").textContent =
+    `شبیه‌سازی ۴۰۰۰ دست مقابل محدوده‌ی بازیکن ${scenario.opponentStyle}: شانس برد تقریبی دست تو ${faPercent(result)} است. توجه: این شانس خام مقابل محدوده‌ی شروع حریف است؛ حریفی که چند مرحله شرط بسته معمولاً محدوده‌ی باریک‌تری دارد، برای همین توضیح درس تصمیم نهایی را با توجه به روند دست می‌گوید.`;
+});
