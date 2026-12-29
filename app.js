@@ -101,7 +101,14 @@ function describeHand(hole, board) {
 function buildScenario(level) {
   const random = seededRandom(987654321 + level * 7919);
   const deck = makeDeck(random);
-  const category = categories[(level - 1) % categories.length];
+  const categoryPool = level <= 200
+    ? categories.slice(0, 2)
+    : level <= 450
+      ? categories.slice(0, 4)
+      : level <= 750
+        ? categories.slice(0, 5)
+        : categories;
+  const category = categoryPool[(level - 1) % categoryPool.length];
   const difficulty = Math.min(10, 1 + Math.floor((level - 1) / 100));
 
   let street = "پیش‌فلاپ";
@@ -319,6 +326,7 @@ function renderScenario() {
   renderCards();
   renderChoices();
   renderStats();
+  startReplay();
 }
 
 function explanationFor(action) {
@@ -562,3 +570,119 @@ document.querySelectorAll(".leaderboard-tabs button").forEach((button) => {
   });
 });
 fetchLeaderboard();
+
+// Flashback replay: shows how the hand reached the decision point.
+let replayTimer = null;
+let replayIndex = 0;
+let replayEvents = [];
+let replayPlayers = [];
+
+function buildReplay() {
+  const random = seededRandom(13579 + scenario.level * 104729);
+  const styles = ["محتاط", "تهاجمی", "متعادل", "بلوف‌زن", "زیاد کال می‌کند", "حرفه‌ای"];
+  const names = ["سارا", "رضا", "مریم", "علی", "نیلوفر", "کیان"];
+  replayPlayers = names.map((name, index) => ({
+    name,
+    style: index === 0 ? scenario.opponentStyle : styles[(index + scenario.level) % styles.length],
+    folded: false,
+    action: "منتظر",
+  }));
+
+  const events = [];
+  const add = (player, action, text, folded = false) => events.push({ player, action, text, folded });
+  const smallBlind = Math.max(5, Math.round(scenario.pot / 12 / 5) * 5);
+  const bigBlind = smallBlind * 2;
+
+  add(2, `اسمال‌بلایند ${faNumber(smallBlind)}`, `دست شروع شد؛ ${replayPlayers[2].name} اسمال‌بلایند ${faNumber(smallBlind)} را گذاشت.`);
+  add(3, `بیگ‌بلایند ${faNumber(bigBlind)}`, `${replayPlayers[3].name} بیگ‌بلایند ${faNumber(bigBlind)} را گذاشت. کارت‌ها پخش شدند.`);
+
+  if (scenario.level <= 100) {
+    add(4, "فولد", `${replayPlayers[4].name} که بازیکنی ${replayPlayers[4].style} است، فولد کرد.`, true);
+    add(5, "کال", `${replayPlayers[5].name} کال کرد تا فلاپ را ببیند.`);
+    add(0, `ریز ${faNumber(scenario.call)}`, `${replayPlayers[0].name}، حریف ${scenario.opponentStyle}، ریز داد. حالا نوبت توست.`);
+  } else {
+    add(4, random() > 0.45 ? "فولد" : "کال", `${replayPlayers[4].name} با سبک ${replayPlayers[4].style} تصمیم گرفت.`, random() > 0.45);
+    add(5, "ریز", `${replayPlayers[5].name} از جایگاه دیرتر ریز داد و فشار را زیاد کرد.`);
+    add(1, "فولد", `${replayPlayers[1].name} دستش را رها کرد.`, true);
+    add(2, "کال", `${replayPlayers[2].name} ریز را کال کرد.`);
+    if (scenario.board.length >= 3) {
+      add(-1, "فلاپ", `فلاپ باز شد: ${scenario.board.slice(0, 3).map((card) => `${card.rank}${card.suit.symbol}`).join(" ")}`);
+      add(2, "چک", `${replayPlayers[2].name} روی فلاپ چک داد.`);
+      add(0, `شرط ${faNumber(scenario.call)}`, `${replayPlayers[0].name} شرط بست و پات به ${faNumber(scenario.pot)} رسید.`);
+    }
+    if (scenario.board.length >= 4) {
+      add(-1, "ترن", `کارت ترن آمد: ${scenario.board[3].rank}${scenario.board[3].suit.symbol}`);
+      add(2, "چک", `${replayPlayers[2].name} دوباره چک داد.`);
+      add(0, `شرط ${faNumber(scenario.call)}`, `${replayPlayers[0].name} روی ترن هم فشار آورد.`);
+    }
+    if (scenario.board.length >= 5) {
+      add(-1, "ریور", `کارت ریور آمد: ${scenario.board[4].rank}${scenario.board[4].suit.symbol}`);
+      add(0, `شرط ${faNumber(scenario.call)}`, `${replayPlayers[0].name} روی ریور شرط نهایی را گذاشت. حالا لحظه تصمیم توست.`);
+    } else if (scenario.board.length === 0) {
+      add(0, `ریز ${faNumber(scenario.call)}`, `${replayPlayers[0].name}، حریف ${scenario.opponentStyle}، دوباره ریز داد. حالا نوبت توست.`);
+    }
+  }
+  return events;
+}
+
+function renderSeats(activePlayer = -2) {
+  document.querySelector("#seats").innerHTML = replayPlayers.map((player, index) => `
+    <div class="seat seat-${index} ${index === activePlayer ? "active" : ""} ${player.folded ? "folded" : ""}">
+      <strong>${player.name}</strong>
+      <small>${player.style}</small>
+      <span>${player.action}</span>
+    </div>`).join("");
+}
+
+function setChoicesEnabled(enabled) {
+  document.querySelectorAll(".choice").forEach((button) => {
+    if (!answered) button.disabled = !enabled;
+  });
+}
+
+function showReplayStep() {
+  const event = replayEvents[replayIndex];
+  if (!event) return finishReplay();
+  if (event.player >= 0) {
+    replayPlayers[event.player].action = event.action;
+    replayPlayers[event.player].folded = event.folded;
+  }
+  renderSeats(event.player);
+  document.querySelector("#replayText").textContent = event.text;
+  document.querySelector("#replayProgress").style.width = `${((replayIndex + 1) / replayEvents.length) * 100}%`;
+  document.querySelector("#replaySteps").innerHTML = replayEvents.map((item, index) =>
+    `<span class="${index < replayIndex ? "done" : index === replayIndex ? "current" : ""}">${item.action}</span>`).join("");
+}
+
+function finishReplay() {
+  clearInterval(replayTimer);
+  replayTimer = null;
+  renderSeats(-2);
+  document.querySelector("#replayText").textContent = "فلش‌بک تمام شد؛ حالا با اطلاعاتی که از رفتار بازیکن‌ها گرفتی، تصمیم بگیر.";
+  document.querySelector("#replayProgress").style.width = "100%";
+  setChoicesEnabled(true);
+}
+
+function startReplay() {
+  clearInterval(replayTimer);
+  replayEvents = buildReplay();
+  replayIndex = 0;
+  setChoicesEnabled(false);
+  showReplayStep();
+  replayTimer = setInterval(() => {
+    replayIndex += 1;
+    if (replayIndex >= replayEvents.length) finishReplay();
+    else showReplayStep();
+  }, scenario.level <= 100 ? 1250 : 950);
+}
+
+document.querySelector("#replayButton").addEventListener("click", startReplay);
+document.querySelector("#skipReplayButton").addEventListener("click", () => {
+  replayEvents.forEach((event) => {
+    if (event.player >= 0) {
+      replayPlayers[event.player].action = event.action;
+      replayPlayers[event.player].folded = event.folded;
+    }
+  });
+  finishReplay();
+});
